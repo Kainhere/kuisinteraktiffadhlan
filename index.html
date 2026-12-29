@@ -782,7 +782,7 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-bold text-slate-400 mb-1">Nama Lengkap *</label>
+                        <label class="block text-xs font-bold text-slate-400 mb-1">Username (terlihat pemain lain)</label>
                         <input type="text" id="profile-name" placeholder="Contoh: Fadhlan" class="w-full px-4 py-3 rounded-xl text-sm font-semibold">
                     </div>
                     <div>
@@ -802,7 +802,7 @@
 
                 <div class="p-4 rounded-2xl bg-slate-900/80 border border-sky-500/40 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h3 class="font-display font-bold text-sm text-sky-300">👤 Akun: <span id="account-id">-</span></h3>
+                        <h3 class="font-display font-bold text-sm text-sky-300">🔒 ID login (rahasia): <span id="account-id">-</span></h3>
                         <span id="cloud-status-badge" class="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-200 text-[10px] font-bold">Cloud Aktif</span>
                     </div>
                     <div class="flex flex-wrap gap-2">
@@ -3333,6 +3333,64 @@ const T=window.T={run:null,code:'',
    if(j.ended)clearInterval(poll)};
   clearInterval(poll);try{await load();poll=setInterval(()=>{if(app.current==='turnamen'&&!T.run&&$('tur-box').querySelector('.ar-podium'))load().catch(()=>{})},10000)}catch(e){fail(e)}}
 };
+})();
+</script>
+<script>
+// ===== USERNAME (tampil ke orang lain) terpisah dari ID (rahasia, untuk masuk) =====
+(()=>{
+const $=id=>document.getElementById(id), id=()=>authModule.session()?.id||'';
+const nama=()=>String(progresStore.load().profile?.name||'').trim();
+function salah(n){
+  const s=slugCloudId(n), i=id();
+  if(!/^[A-Za-z0-9 ]{3,20}$/.test(n)||!s) return 'Username 3-20 huruf, angka, atau spasi.';
+  if(s===i||(i!=='fadhlan7'&&(s.includes(i)||i.includes(s)))) return 'Username tidak boleh mirip ID, karena ID adalah kunci masukmu.';
+  return '';
+}
+async function cek(n){
+  if(salah(n)) return salah(n);
+  try{const j=await authModule.get('scope=cekuser&name='+encodeURIComponent(n)+'&me='+encodeURIComponent(id()));if(j.ok&&j.free===false)return 'Username sudah dipakai.'}catch(_){}
+  return '';
+}
+document.body.insertAdjacentHTML('beforeend',`<div id="user-gate" hidden style="position:fixed;inset:0;z-index:48;background:#1c1414f2;display:none;padding:16px;overflow:auto">
+<form style="margin:auto;width:100%;max-width:360px;display:flex;flex-direction:column;gap:10px;padding:24px;border-radius:24px;background:#261a1a;border:1px solid #d9b265;color:#f8edd2">
+<h2 style="font-weight:800;font-size:20px;text-align:center">Pilih Username</h2>
+<p style="font-size:12px;text-align:center;opacity:.8">Username terlihat oleh pemain lain. ID tetap rahasia dan hanya untuk masuk.</p>
+<input id="user-input" maxlength="20" placeholder="Contoh: Elang Timur" aria-label="Username" autocomplete="off" style="padding:12px;border-radius:12px;border:1px solid #5a403c;background:#1c1414;color:#f8edd2">
+<p id="user-msg" role="alert" style="font-size:12px;color:#ffb4a2;min-height:16px;text-align:center"></p>
+<button id="user-ok" style="padding:12px;border-radius:12px;font-weight:800;background:#d9b265;color:#1c1414;cursor:pointer">Simpan Username</button></form></div>`);
+const gate=$('user-gate');
+const tampil=on=>{gate.hidden=!on;gate.style.display=on?'flex':'none';document.querySelectorAll('body > header, body > main').forEach(el=>el.inert=on||!$('auth-gate').classList.contains('hidden'))};
+function isi(){
+  const n=salah(nama())?'':nama();
+  ['exam-name','rpg-name','tur-name'].forEach(k=>{const el=$(k);if(el&&n){el.value=n;el.readOnly=true;el.title='Ganti username lewat menu Profil'}});
+}
+function periksa(){
+  if(!authModule.session()) return tampil(false);
+  tampil(!!salah(nama())); isi();
+}
+gate.querySelector('form').onsubmit=async e=>{
+  e.preventDefault();
+  const n=$('user-input').value.trim().replace(/\s+/g,' '), b=$('user-ok'); b.disabled=true; $('user-msg').textContent='Memeriksa...';
+  const err=await cek(n); b.disabled=false; $('user-msg').textContent=err;
+  if(err) return;
+  progresStore.save({profile:{name:n}}); tampil(false); refreshAllUI(); isi(); cloudSync.pushNow(false); showToast('Halo, '+n+'!','emerald');
+};
+const sembunyi=authModule.hide.bind(authModule);
+authModule.hide=()=>{sembunyi();periksa()};
+const buka=authModule.show.bind(authModule);
+authModule.show=()=>{tampil(false);buka()};
+// ganti username lewat Profil juga diperiksa
+const simpanProfil=profileModule.save.bind(profileModule);
+profileModule.save=async(...a)=>{
+  const el=$('profile-name'), n=el.value.trim().replace(/\s+/g,' '), err=await cek(n);
+  if(err) return showToast(err,'rose');
+  el.value=n; simpanProfil(...a); isi(); cloudSync.pushNow(false);
+};
+const pindah=app.navigate.bind(app);
+app.navigate=v=>{pindah(v);isi()};
+const rumah=T.home.bind(T);
+T.home=()=>{rumah();isi()};
+document.addEventListener('DOMContentLoaded',periksa);
 })();
 </script>
 </body>
