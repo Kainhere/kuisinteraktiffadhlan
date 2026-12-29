@@ -594,6 +594,7 @@
 
         <!-- 7. PAPAN PERINGKAT -->
         <section id="view-leaderboard" class="hidden space-y-6 animate-fade-in">
+            <div class="ar" id="xp-box"></div>
             <div class="glass-card rounded-3xl p-6 sm:p-8 space-y-5">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -3210,13 +3211,60 @@ pet();
 (()=>{
 const URL_T=CLOUD_API_URL;
 const $=id=>document.getElementById(id), me=()=>authModule.session()?.id||'';
-document.querySelector('main').insertAdjacentHTML('beforeend','<section id="view-turnamen" class="hidden"><div class="glass-card rounded-3xl p-5 max-w-xl mx-auto space-y-3" id="tur-box"></div></section>');
-$('nav-more-menu').querySelector('.grid').insertAdjacentHTML('beforeend',`<button type="button" onclick="app.navigate('turnamen')" data-nav="turnamen" class="nav-pill px-3 py-2 rounded-xl text-xs font-bold bg-slate-800/80 text-slate-300 text-left">🏟️ Turnamen</button>`);
-$('view-home').insertBefore(Object.assign(document.createElement('button'),{type:'button',className:'w-full p-4 rounded-3xl bg-amber-400 text-slate-950 font-extrabold cursor-pointer',textContent:'🏟️ Ikut Turnamen Online',onclick:()=>app.navigate('turnamen')}),$('view-home').children[1]);
-const nav=app.navigate.bind(app);app.navigate=v=>{nav(v);$('view-turnamen').classList.toggle('hidden',v!=='turnamen');if(v==='turnamen')T.run?T.ask():T.home()};
-const b=(t,f)=>`<button type="button" onclick="${f}" class="px-4 py-3 rounded-xl bg-amber-400 text-slate-950 text-sm font-extrabold cursor-pointer">${t}</button>`;
-const inp=(id,p,type='text')=>`<input id="${id}" type="${type}" placeholder="${p}" aria-label="${p}" class="w-full p-3 rounded-xl text-sm">`;
-const H='<h2 class="text-xl font-extrabold">🏟️ Turnamen Online</h2>';
+document.head.insertAdjacentHTML('beforeend',`<style>
+.ar{max-width:640px;margin:0 auto;color:#f8edd2;display:flex;flex-direction:column;gap:14px}
+.ar *{box-sizing:border-box}.ar p,.ar h2,.ar h3{margin:0}
+.ar-hero{text-align:center;padding:22px 16px;border-radius:24px;border:2px solid #d9b265;background:radial-gradient(circle at 50% -10%,#a8452f,#4a1d1c 55%,#22151a)}
+.ar-hero h2{font-size:clamp(22px,6vw,32px);font-weight:800;color:#ffe29a;text-shadow:0 3px 0 #5b1f16}
+.ar-hero p{font-size:13px;opacity:.85}
+.ar-box{padding:18px;border-radius:22px;background:#2a1c1e;border:1px solid #6b4a3a;display:flex;flex-direction:column;gap:10px}
+html #view-turnamen .ar input,html #view-turnamen .ar select{width:100%;padding:13px;border-radius:14px;font-size:14px;background:#170f12!important;color:#fff!important;border:1px solid #6b4a3a!important}
+html #view-turnamen .ar #tur-code{text-align:center;font-size:26px;font-weight:800;letter-spacing:6px;text-transform:uppercase;border:2px dashed #d9b265!important}
+.ar button{cursor:pointer;font-weight:800;border-radius:14px;border:0;padding:13px 16px;font-size:14px;transition:transform .1s}
+.ar button:active{transform:scale(.97)}
+.ar-gold{background:linear-gradient(#ffe29a,#e2a83f);color:#2a1608;box-shadow:0 4px 0 #8a5a17}
+.ar-line{background:transparent;color:#ffe29a;border:1px solid #d9b265!important}
+.ar-row{display:flex;gap:8px;flex-wrap:wrap}.ar-row>*{flex:1}
+.ar summary{cursor:pointer;font-weight:800;color:#ffe29a}
+.ar-code{font-size:38px;font-weight:800;letter-spacing:8px;text-align:center;color:#ffe29a}
+.ar-top{display:flex;justify-content:space-between;font-weight:800;font-size:13px}
+.ar-bar{height:10px;border-radius:9px;background:#170f12;overflow:hidden}
+.ar-bar i{display:block;height:100%;background:linear-gradient(90deg,#ffcf5c,#ff7a45);transition:width .5s linear}
+.ar-bar.genting i{background:#ff4d4d;animation:arKedip 1s infinite}
+.ar-jalan{position:relative;height:46px;margin:0 6px;border-bottom:4px dotted #8a6a45}
+.ar-jalan span{position:absolute;bottom:4px;font-size:28px;transition:left .4s}
+.ar-soal{font-size:19px;font-weight:800;text-align:center;padding:10px 4px;line-height:1.4}
+.ar-opsi{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.ar-opsi button{display:flex;align-items:center;gap:10px;text-align:left;color:#fff;min-height:58px}
+.ar-opsi button b{width:30px;height:30px;flex:none;border-radius:9px;background:#0004;display:flex;align-items:center;justify-content:center}
+.ar-besar{font-size:96px;font-weight:800;text-align:center;color:#ffe29a;padding:60px 0;animation:arPop .8s infinite}
+.ar-skor{font-size:64px;font-weight:800;text-align:center;color:#ffe29a;animation:arPop .5s}
+.ar-podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:8px;align-items:end;text-align:center;font-size:12px}
+.ar-podium .muka{width:52px;height:52px;margin:0 auto 4px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;background:#170f12;border:3px solid}
+.ar-podium .nama{font-weight:800;overflow-wrap:anywhere}
+.ar-podium .tangga{margin-top:6px;border-radius:12px 12px 0 0;font-size:28px;padding-top:8px;color:#2a1608}
+.ar-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ar-list li{display:flex;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;background:#170f12;font-size:13px}
+.ar .saya{outline:2px solid #6ee7a0;border-radius:12px}
+@keyframes arPop{from{transform:scale(.6);opacity:.3}}@keyframes arKedip{50%{opacity:.4}}
+@media(prefers-reduced-motion:reduce){.ar *{animation:none!important;transition:none!important}}
+</style>`);
+document.querySelector('main').insertAdjacentHTML('beforeend','<section id="view-turnamen" class="hidden"><div class="ar" id="tur-box"></div></section>');
+$('nav-more-menu').querySelector('.grid').insertAdjacentHTML('beforeend',`<button type="button" onclick="app.navigate('turnamen')" data-nav="turnamen" class="nav-pill px-3 py-2 rounded-xl text-xs font-bold bg-slate-800/80 text-slate-300 text-left">👑 Sayembara</button>`);
+$('view-home').insertBefore(Object.assign(document.createElement('button'),{type:'button',innerHTML:'<span style="font-size:34px">👑</span><span style="display:flex;flex-direction:column;text-align:left"><b style="font-size:17px">Sayembara Tahta</b><small>Turnamen online: rebut singgasana bersama teman</small></span><span style="margin-left:auto;font-size:22px">➜</span>',onclick:()=>app.navigate('turnamen')}),$('view-home').children[1]).style.cssText='display:flex;align-items:center;gap:14px;width:100%;padding:16px 20px;border-radius:24px;cursor:pointer;border:2px solid #d9b265;background:linear-gradient(120deg,#7a2a22,#3a1c22);color:#ffe29a';
+async function rankingXp(){
+  const box=$('xp-box'), judul='<h3 style="font-size:18px;font-weight:800;color:#ffe29a">✨ Ranking EXP Global</h3>';
+  const isi=h=>box.innerHTML=`<div class="ar-box">${judul}${h}</div>`;
+  isi('<p>Memuat...</p>');
+  try{
+    await cloudSync.pushNow(false);
+    const j=await authModule.get('scope=xp&me='+encodeURIComponent(me()));
+    if(!j.ok||!j.list)return isi('<p>Server belum mendukung ranking EXP. Pasang Code.gs terbaru.</p>');
+    isi((j.list.length?`<ol class="ar-list">${j.list.map(p=>`<li class="${p.me?'saya':''}"><span>${['🥇','🥈','🥉'][p.rank-1]||p.rank+'.'} ${escapeHtml(p.name)}${p.me?' (kamu)':''}</span><b>${p.xp.toLocaleString('id-ID')} XP</b></li>`).join('')}</ol>`:'<p>Belum ada peserta.</p>')+(isDev()?'<p style="font-size:12px;opacity:.7">Akun developer tidak ikut peringkat.</p>':''));
+  }catch(_){isi('<p>Ranking EXP butuh internet.</p>')}
+}
+const isDev=()=>me()==='fadhlan7';
+const nav=app.navigate.bind(app);app.navigate=v=>{nav(v);if(v==='leaderboard')rankingXp();$('view-turnamen').classList.toggle('hidden',v!=='turnamen');if(v==='turnamen')T.run?(T.run.mulai&&T.ask()):T.home()};
 let poll,tick;
 async function api(body){
   if(!URL_T.startsWith('https'))throw Error('Server turnamen belum dipasang.');
@@ -3225,34 +3273,65 @@ async function api(body){
 }
 const fail=e=>showToast(e.message,'rose');
 const lama=s=>s>60?`${Math.floor(s/60)} menit${s%60?` ${s%60} detik`:''}`:`${s} detik`;
+const simpan=(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}}, ambil=k=>{try{return localStorage.getItem(k)||''}catch(_){return''}};
+const hero=(j,s)=>`<div class="ar-hero"><div style="font-size:44px">👑</div><h2>${j}</h2><p>${s}</p></div>`;
+const WARNA=['#b4432f','#2f6f8f','#8a6a12','#3f7a3f'];
 const T=window.T={run:null,code:'',
  home(){clearInterval(poll);
-  $('tur-box').innerHTML=H+inp('tur-code','Kode turnamen')+inp('tur-name','Nama tampilan (bebas, bukan ID)')+b('Ikut','T.join()')+' '+b('Lihat peringkat','T.board()')+
-  (`<hr><b>Buat turnamen</b>${inp('tur-title','Judul turnamen')}<select id="tur-sub" class="w-full p-3 rounded-xl">${SUBJECTS.filter(s=>s.id!=='listening').map(s=>`<option value="${s.id}">${s.label}</option>`).join('')}</select><select id="tur-lv" class="w-full p-3 rounded-xl">${[1,2,3,4].map(n=>`<option value="${n}">Level ${n}</option>`).join('')}</select>${inp('tur-min','Dibuka berapa menit (contoh 60)','number')}${b('Buat','T.create()')}<p id="tur-new" class="text-lg font-extrabold"></p>`);
-  $('tur-code').value=T.code},
- async create(){try{
+  $('tur-box').innerHTML=hero('Sayembara Tahta','Jawab tepat dan cepat. Skor tertinggi duduk di singgasana.')+
+  `<div class="ar-box"><input id="tur-code" placeholder="KODE" aria-label="Kode turnamen" maxlength="8" autocomplete="off"><input id="tur-name" placeholder="Nama pendekarmu (bukan ID)" aria-label="Nama tampilan" maxlength="20">
+   <button type="button" class="ar-gold" onclick="T.join()">⚔️ Masuk Arena</button><button type="button" class="ar-line" onclick="T.board()">🏆 Lihat Tahta</button></div>
+  <details class="ar-box"><summary>📜 Adakan sayembara baru</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
+   <input id="tur-title" placeholder="Judul, contoh: Adu Cerdas Kelas 5" aria-label="Judul turnamen">
+   <select id="tur-sub" aria-label="Mata pelajaran">${SUBJECTS.filter(s=>s.id!=='listening').map(s=>`<option value="${s.id}">${s.label}</option>`).join('')}</select>
+   <div class="ar-row"><select id="tur-lv" aria-label="Level">${[1,2,3,4].map(n=>`<option value="${n}">Level ${n}</option>`).join('')}</select>
+   <select id="tur-min" aria-label="Lama dibuka">${[[30,'Buka 30 menit'],[60,'Buka 1 jam'],[180,'Buka 3 jam'],[1440,'Buka 1 hari'],[10080,'Buka 7 hari']].map(([v,t])=>`<option value="${v}"${v===60?' selected':''}>${t}</option>`).join('')}</select></div>
+   <button type="button" class="ar-gold" id="tur-buat" onclick="T.create()">Buat Sayembara</button><div id="tur-new"></div></div></details>`;
+  $('tur-code').value=T.code;$('tur-name').value=ambil('tur_nama')},
+ async create(){const btn=$('tur-buat');btn.disabled=true;try{
   const questions=generateQuestions($('tur-sub').value,$('tur-lv').value,20).map(q=>({question:q.question,options:q.options,answer:q.answer}));
-  const j=await api({action:'create',id:me(),title:$('tur-title').value||'Turnamen Kelas',minutes:Number($('tur-min').value)||60,questions});
-  $('tur-new').textContent='Kode: '+j.code;$('tur-code').value=j.code}catch(e){fail(e)}},
+  const j=await api({action:'create',id:me(),title:$('tur-title').value||'Sayembara Kelas',minutes:Number($('tur-min').value)||60,questions});
+  T.code=j.code;$('tur-code').value=j.code;
+  $('tur-new').innerHTML=`<p style="text-align:center">Bagikan kode ini:</p><div class="ar-code">${escapeHtml(j.code)}</div><div class="ar-row"><button type="button" class="ar-line" onclick="T.salin()">📋 Salin</button><button type="button" class="ar-line" onclick="T.wa()">💬 Kirim WhatsApp</button></div>`;
+  }catch(e){fail(e)}finally{btn.disabled=false}},
+ ajakan(){return `👑 Sayembara Tahta! Buka ${location.href.split(/[?#]/)[0]} lalu pilih menu Sayembara. Kode: ${T.code}`},
+ salin(){navigator.clipboard?.writeText(T.ajakan()).then(()=>showToast('Ajakan disalin!','emerald'),()=>showToast('Salin kode secara manual.','amber'))},
+ wa(){window.open('https://wa.me/?text='+encodeURIComponent(T.ajakan()),'_blank')},
  async join(){if(T.busy)return;T.busy=true;try{
-  T.code=$('tur-code').value.trim().toUpperCase();
-  const j=await api({action:'join',code:T.code,id:me(),name:$('tur-name').value});
-  T.run={q:j.questions,a:[],end:Date.now()+j.left*1000,owner:me()};
-  clearInterval(tick);tick=setInterval(()=>{const s=Math.max(0,Math.ceil((T.run.end-Date.now())/1000));if($('tur-time'))$('tur-time').textContent=formatSeconds(s);if(!s)T.send()},500);
-  T.ask()}catch(e){fail(e)}finally{T.busy=false}},
+  T.code=$('tur-code').value.trim().toUpperCase();const nama=$('tur-name').value.trim();
+  const j=await api({action:'join',code:T.code,id:me(),name:nama});
+  if(nama)simpan('tur_nama',nama);
+  T.run={q:j.questions,a:[],total:j.left,end:Date.now()+j.left*1000,owner:me(),mulai:false};
+  clearInterval(tick);tick=setInterval(()=>{T.jam();if(T.run&&Date.now()>=T.run.end)T.send()},500);
+  let n=3;const hitung=()=>{if(!T.run||T.run.mulai)return;if(!n){T.run.mulai=true;return T.ask()}$('tur-box').innerHTML=`<div class="ar-box"><p style="text-align:center">Bersiaplah...</p><div class="ar-besar">${n}</div></div>`;soundEngine.play(440);n--;setTimeout(hitung,700)};hitung();
+  }catch(e){fail(e)}finally{T.busy=false}},
+ jam(){const r=T.run;if(!r||!$('tur-time'))return;const s=Math.max(0,Math.ceil((r.end-Date.now())/1000));$('tur-time').textContent='⏳ '+formatSeconds(s);const bar=$('tur-bar');bar.firstChild.style.width=(s/r.total*100)+'%';bar.classList.toggle('genting',s<=60)},
  ask(){const r=T.run,i=r.a.length,q=r.q[i];
-  if(!q)return void($('tur-box').innerHTML=H+'<p>Semua soal terjawab.</p>'+b('Kirim jawaban','T.send()'));
-  $('tur-box').innerHTML=`${H}<div class="flex justify-between font-bold"><span>Soal ${i+1}/${r.q.length}</span><span id="tur-time"></span></div><p class="font-bold">${escapeHtml(q.question)}</p>${q.options.map((o,n)=>`<button type="button" data-opt="${escapeHtml(o)}" onclick="T.pick(${n})" class="option-card w-full p-3 rounded-xl border border-slate-700 bg-slate-900/70 text-sm font-bold">${escapeHtml(o)}</button>`).join('')}`},
- pick(n){const r=T.run;r.a.push(r.q[r.a.length].options[n]);r.a.length<r.q.length?T.ask():T.send()},
+  if(!q)return void($('tur-box').innerHTML=hero('Semua soal terjawab','Kirim jawabanmu untuk melihat hasil.')+'<button type="button" class="ar-gold" onclick="T.send()">Kirim jawaban</button>');
+  $('tur-box').innerHTML=`<div class="ar-box"><div class="ar-top"><span>Soal ${i+1} dari ${r.q.length}</span><span id="tur-time"></span></div><div class="ar-bar" id="tur-bar"><i></i></div>
+  <div class="ar-jalan" aria-hidden="true"><span style="left:${i/r.q.length*88}%">🏇</span><span style="right:0">🏯</span></div>
+  <p class="ar-soal">${escapeHtml(q.question)}</p><div class="ar-opsi">${q.options.map((o,n)=>`<button type="button" data-opt="${escapeHtml(o)}" onclick="T.pick(${n})" style="background:${WARNA[n%4]}"><b>${'ABCD'[n]}</b><span>${escapeHtml(o)}</span></button>`).join('')}</div></div>`;T.jam()},
+ pick(n){const r=T.run;if(!r||r.sending||r.a.length>=r.q.length)return;r.a.push(r.q[r.a.length].options[n]);soundEngine.play(620);r.a.length<r.q.length?T.ask():T.send()},
  async send(){const r=T.run;if(!r||r.sending)return;r.sending=true;clearInterval(tick);
+  $('tur-box').innerHTML=hero('Menghitung skor...','Para tetua sedang memeriksa jawabanmu.');
   try{const j=await api({action:'submit',code:T.code,id:r.owner,answers:r.a});T.run=null;
-   progresStore.addXp(j.correct*5);showToast(j.late?'Waktu sudah habis.':`Skor ${j.score} (${j.correct}/${j.total} benar)`,'amber');T.board()}
-  catch(e){r.sending=false;fail(e);$('tur-box').innerHTML=H+'<p>Jawaban belum terkirim.</p>'+b('Kirim ulang','T.send()')+' '+b('Batalkan','T.run=null;T.home()')}},
- async board(){if(!T.code||$('tur-code'))T.code=($('tur-code')?.value||T.code).trim().toUpperCase();
+   progresStore.addXp(j.correct*5);
+   const p=j.total?j.correct/j.total:0,[ikon,gelar]=p>=.9?['👑','Calon Raja']:p>=.7?['🛡️','Panglima']:p>=.5?['⚔️','Ksatria']:['🌱','Cantrik Pemberani'];
+   $('tur-box').innerHTML=hero(j.late?'Waktu habis':`${ikon} ${gelar}`,j.late?'Jawaban terlambat, skor tidak dihitung.':'Perjuanganmu sudah tercatat.')+`<div class="ar-box"><div class="ar-skor">${j.score}</div><p style="text-align:center;font-weight:800">Skor kamu • ${j.correct} dari ${j.total} benar • +${j.correct*5} XP</p><button type="button" class="ar-gold" onclick="T.board()">🏆 Lihat Tahta</button></div>`;
+   if(!j.late){soundEngine.playVictory();fx.burst($('tur-box'),['🎉','✨','👑'],30)}}
+  catch(e){r.sending=false;fail(e);$('tur-box').innerHTML=hero('Jawaban belum terkirim','Periksa internet, lalu coba lagi.')+'<div class="ar-row"><button type="button" class="ar-gold" onclick="T.send()">Kirim ulang</button><button type="button" class="ar-line" onclick="T.run=null;T.home()">Batalkan</button></div>'}},
+ async board(){T.code=($('tur-code')?.value||T.code).trim().toUpperCase();
+  const saya=ambil('tur_nama');
   const load=async()=>{const j=await api({action:'board',code:T.code});
-   $('tur-box').innerHTML=`${H}<p class="font-bold">${escapeHtml(j.title)} (${escapeHtml(T.code)}): ${j.ended?'selesai':'sedang berlangsung'}</p>${j.ended&&j.list[0]?`<p class="text-2xl font-extrabold">🏆 Juara: ${escapeHtml(j.list[0].name)}</p>`:''}<ol>${j.list.map((p,i)=>`<li class="py-1">${['🥇','🥈','🥉'][i]||i+1+'.'} ${escapeHtml(p.name)}: <b>Skor ${p.score}</b> (${p.correct} benar, ${lama(p.seconds)})</li>`).join('')||'<li>Belum ada skor.</li>'}</ol>${b('Kembali','T.home()')}`;
+   const L=j.list, cls=p=>p.name===saya?' saya':'', info=p=>`${p.correct} benar, ${lama(p.seconds)}`;
+   const podium=[1,0,2].map(i=>{const p=L[i],w=['#ffd45e','#d7dde6','#e09a5c'][i],t=[110,78,56][i];
+     return `<div class="${p?cls(p):''}">${p?`<div class="muka" style="border-color:${w}">${i?escapeHtml(p.name[0].toUpperCase()):'👑'}</div><div class="nama">${escapeHtml(p.name)}</div><div style="color:${w};font-weight:800">Skor ${p.score}</div><div style="opacity:.7">${info(p)}</div>`:'<div style="opacity:.5">Kursi kosong</div>'}<div class="tangga" style="height:${t}px;background:${w}">${['🥇','🥈','🥉'][i]}</div></div>`}).join('');
+   $('tur-box').innerHTML=hero(escapeHtml(j.title),`Kode ${escapeHtml(T.code)} • ${j.ended?'🏁 Selesai':'🔴 Sedang berlangsung'} • ${L.length} pendekar`)+
+    (j.ended&&L[0]?`<p style="text-align:center;font-size:18px;font-weight:800;color:#ffe29a">Penguasa tahta: ${escapeHtml(L[0].name)}</p>`:'')+
+    `<div class="ar-box"><div class="ar-podium">${podium}</div><ol class="ar-list">${L.slice(3).map((p,i)=>`<li class="${cls(p)}"><span>${i+4}. ${escapeHtml(p.name)}</span><span><b>Skor ${p.score}</b> • ${info(p)}</span></li>`).join('')}</ol></div>
+    <div class="ar-row">${j.ended?'':'<button type="button" class="ar-line" onclick="T.wa()">💬 Ajak teman</button>'}<button type="button" class="ar-gold" onclick="T.home()">Kembali</button></div>`;
    if(j.ended)clearInterval(poll)};
-  clearInterval(poll);try{await load();poll=setInterval(()=>{if(app.current==='turnamen'&&!T.run&&!$('tur-code'))load().catch(()=>{})},10000)}catch(e){fail(e)}}
+  clearInterval(poll);try{await load();poll=setInterval(()=>{if(app.current==='turnamen'&&!T.run&&$('tur-box').querySelector('.ar-podium'))load().catch(()=>{})},10000)}catch(e){fail(e)}}
 };
 })();
 </script>
