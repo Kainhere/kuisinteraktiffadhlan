@@ -2459,7 +2459,7 @@
             },
             render() {
                 const sub = document.getElementById("lb-filter-subject").value, lvl = document.getElementById("lb-filter-level").value;
-                const rows = this.getAll().filter(x => (sub === "all" || x.subject === sub) && (lvl === "all" || String(x.level) === lvl));
+                const rows = this.getAll().filter(x => x.subject !== "raid" && (sub === "all" || x.subject === sub) && (lvl === "all" || String(x.level) === lvl));
                 document.getElementById("lb-table-body").innerHTML = rows.length ? rows.map((r, i) => `<tr><td class="py-3 px-4 font-bold text-amber-300">#${i + 1}</td><td class="py-3 px-4 font-bold text-white">${escapeHtml(r.name)}</td><td class="py-3 px-4 text-xs text-slate-300">${escapeHtml(r.subject)} • Lv.${r.level}</td><td class="py-3 px-4 text-xs">${escapeHtml(r.mode)}</td><td class="py-3 px-4 font-extrabold text-rose-400">${r.score}</td><td class="py-3 px-4 text-xs font-mono">${escapeHtml(r.dur)}</td><td class="py-3 px-4 text-xs text-slate-400">${escapeHtml(r.date)}</td></tr>`).join("") : `<tr><td colspan="7" class="py-8 text-center text-slate-500 text-xs">Belum ada data peringkat.</td></tr>`;
             },
             requestReset() { confirmModal.open({ title: "Reset Papan Peringkat Lokal?", desc: "Riwayat skor lokal di perangkat ini akan dihapus.", okText: "Ya, Reset", icon: "🗑️", danger: true, onConfirm: () => { this._globalCache = null; progresStore.save({ leaderboard: [] }); this.render(); } }); }
@@ -2968,7 +2968,7 @@
 <script>
 (()=>{
 const $=id=>document.getElementById(id), DEV='fadhlan7';
-const isDev=()=>authModule.session()?.id===DEV;
+const isDev=()=>authModule.session()?.id===DEV&&!!authModule.session()?.key;
 const btn=(t,f,c='bg-amber-400 text-slate-950')=>`<button type="button" onclick="${f}" class="px-4 py-2 rounded-xl ${c} text-xs font-extrabold cursor-pointer">${t}</button>`;
 const nilai=d=>(d.leaderboard||[]).filter(r=>r.subject!=='raid');
 
@@ -2976,17 +2976,31 @@ const nilai=d=>(d.leaderboard||[]).filter(r=>r.subject!=='raid');
 $('auth-pass').hidden=true; $('auth-pass').style.display='none'; document.querySelector('#auth-gate p').textContent='Masukkan ID untuk masuk';
 document.querySelectorAll('.auth-btn')[1].remove(); $('admin-modal').remove();
 document.querySelector('[onclick="adminModule.open()"]')?.remove();
+const devField=()=>{const on=slugCloudId($('auth-id').value)===DEV,f=$('auth-pass');f.hidden=!on;f.style.display=on?'':'none';f.placeholder='Kata sandi developer'};
+$('auth-id').addEventListener('input',devField);
+const kirimPost=authModule.post.bind(authModule);
+authModule.post=body=>{const k=authModule.session()?.key;return kirimPost(body.id===DEV&&k?{...body,key:k}:body)};
 authModule.submit=async function(){
   const id=slugCloudId($('auth-id').value); if(id.length<3) return this.msg('ID minimal 3 huruf atau angka.');
   this.msg('Menghubungi server...');
   try{
     if(await this.isNewServer()) return this.msg('Server masih mewajibkan kata sandi. Skrip Apps Script perlu diubah.');
-    const f=await this.get('id='+encodeURIComponent(id)); let data=f?.ok&&f.data;
-    if(!data){ data=this.starter(id); const s=await this.post({id,data}); if(!s.ok) return this.msg(s.error||'Gagal membuat akun.'); }
+    let key='';
+    if(id===DEV){
+      devField(); key=$('auth-pass').value;
+      if(!key) return this.msg('Isi kata sandi developer.');
+      const c=await this.get('action=devcheck&key='+encodeURIComponent(key));
+      if(!c?.dev) return this.msg(c?.error||'Server belum mendukung sandi developer. Pasang DevGate.gs dulu.');
+    }
+    const f=await this.get('id='+encodeURIComponent(id)+(key?'&key='+encodeURIComponent(key):'')); let data=f?.ok&&f.data;
+    if(!data){ data=this.starter(id); const s=await this.post(key?{id,data,key}:{id,data}); if(!s.ok) return this.msg(s.error||'Gagal membuat akun.'); }
     this.enter(id,'',data,true); this.msg('');
+    if(key){localStorage.setItem(SESSION_KEY,JSON.stringify({id,token:'',legacy:true,key}));refreshAllUI();cloudSync.pushNow(false);}
   }catch(_){ this.msg('Tidak bisa terhubung. Periksa internet.'); }
 };
 const toast=window.showToast; window.showToast=(m,c)=>toast(m.startsWith('Masuk. Catatan')?'Berhasil masuk.':m,c);
+
+document.addEventListener('DOMContentLoaded',()=>{if(authModule.session()?.id===DEV&&!authModule.session().key){authModule.show();$('auth-id').value=DEV;devField();}});
 
 /* 4: developer */
 let hideRaid=false; const load=progresStore.load.bind(progresStore);
@@ -3063,6 +3077,7 @@ const tr=trophyModule.render.bind(trophyModule); trophyModule.render=()=>{tr();l
 const main=document.querySelector('main');
 ['match','susun','raid'].forEach(v=>main.insertAdjacentHTML('beforeend',`<section id="view-${v}" class="hidden"><div class="glass-card rounded-3xl p-5 max-w-2xl mx-auto space-y-3" id="${v}-box"></div></section>`));
 $('nav-more-menu').querySelector('.grid').insertAdjacentHTML('beforeend',[['match','🧩 Jodohkan'],['susun','🔤 Susun Kalimat'],['raid','🐲 Raid Harian']].map(([v,t])=>`<button type="button" onclick="app.navigate('${v}')" data-nav="${v}" class="nav-pill px-3 py-2 rounded-xl text-xs font-bold bg-slate-800/80 text-slate-300 text-left">${t}</button>`).join(''));
+DOOM_AVATARS.concat().forEach(a=>{const u=a.isUnlocked;a.isUnlocked=d=>u({...d,leaderboard:nilai(d)})});
 const nav=app.navigate.bind(app); app.navigate=v=>{nav(v);['match','susun','raid'].forEach(x=>$('view-'+x).classList.toggle('hidden',x!==v));if(v==='match')G.match();if(v==='susun')G.susun();if(v==='raid')G.raid();if(v==='home')remind()};
 const tile=(t,a)=>`<button type="button" ${a} class="option-card w-full p-3 rounded-xl border border-slate-700 bg-slate-900/70 text-sm font-bold">${escapeHtml(t)}</button>`;
 let pairs=[],pick=null,left=0,target='',built=[],bank=[],R=null,timer;
@@ -3205,10 +3220,11 @@ const H='<h2 class="text-xl font-extrabold">🏟️ Turnamen Online</h2>';
 let poll,tick;
 async function api(body){
   if(!URL_T.startsWith('https'))throw Error('Server turnamen belum dipasang.');
-  let j;try{j=await (await fetch(URL_T,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})).json()}catch(_){throw Error('Tidak bisa terhubung ke server turnamen.')}
+  let j;try{j=await (await fetch(URL_T,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body.id==='fadhlan7'?{...body,key:authModule.session()?.key}:body)})).json()}catch(_){throw Error('Tidak bisa terhubung ke server turnamen.')}
   if(!j.ok)throw Error(j.error);return j;
 }
 const fail=e=>showToast(e.message,'rose');
+const lama=s=>s>60?`${Math.floor(s/60)} menit${s%60?` ${s%60} detik`:''}`:`${s} detik`;
 const T=window.T={run:null,code:'',
  home(){clearInterval(poll);
   $('tur-box').innerHTML=H+inp('tur-code','Kode turnamen')+inp('tur-name','Nama tampilan (bebas, bukan ID)')+b('Ikut','T.join()')+' '+b('Lihat peringkat','T.board()')+
@@ -3234,7 +3250,7 @@ const T=window.T={run:null,code:'',
   catch(e){r.sending=false;fail(e);$('tur-box').innerHTML=H+'<p>Jawaban belum terkirim.</p>'+b('Kirim ulang','T.send()')+' '+b('Batalkan','T.run=null;T.home()')}},
  async board(){if(!T.code||$('tur-code'))T.code=($('tur-code')?.value||T.code).trim().toUpperCase();
   const load=async()=>{const j=await api({action:'board',code:T.code});
-   $('tur-box').innerHTML=`${H}<p class="font-bold">${escapeHtml(j.title)} (${escapeHtml(T.code)}): ${j.ended?'selesai':'sedang berlangsung'}</p>${j.ended&&j.list[0]?`<p class="text-2xl font-extrabold">🏆 Juara: ${escapeHtml(j.list[0].name)}</p>`:''}<ol>${j.list.map((p,i)=>`<li class="py-1">${['🥇','🥈','🥉'][i]||i+1+'.'} ${escapeHtml(p.name)}: <b>${p.score}</b> (${p.correct} benar, ${p.seconds} dtk)</li>`).join('')||'<li>Belum ada skor.</li>'}</ol>${b('Kembali','T.home()')}`;
+   $('tur-box').innerHTML=`${H}<p class="font-bold">${escapeHtml(j.title)} (${escapeHtml(T.code)}): ${j.ended?'selesai':'sedang berlangsung'}</p>${j.ended&&j.list[0]?`<p class="text-2xl font-extrabold">🏆 Juara: ${escapeHtml(j.list[0].name)}</p>`:''}<ol>${j.list.map((p,i)=>`<li class="py-1">${['🥇','🥈','🥉'][i]||i+1+'.'} ${escapeHtml(p.name)}: <b>Skor ${p.score}</b> (${p.correct} benar, ${lama(p.seconds)})</li>`).join('')||'<li>Belum ada skor.</li>'}</ol>${b('Kembali','T.home()')}`;
    if(j.ended)clearInterval(poll)};
   clearInterval(poll);try{await load();poll=setInterval(()=>{if(app.current==='turnamen'&&!T.run&&!$('tur-code'))load().catch(()=>{})},10000)}catch(e){fail(e)}}
 };
